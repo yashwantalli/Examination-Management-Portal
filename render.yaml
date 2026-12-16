@@ -1,0 +1,47 @@
+# Render Blueprint: creates the web service and its PostgreSQL database in one go.
+# Deploy it from the Render dashboard: New > Blueprint > pick this repository.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: emp-portal
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    # Singapore is the closest region to India. A region cannot be changed after creation,
+    # and the database below must be in the same region as the service.
+    region: singapore
+    branch: main
+    # Deploy a new version only after the GitHub checks (tests, migrations, Docker) pass.
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars:
+      - key: EMP_ENV
+        value: production
+      # Render generates a random 256-bit value on first creation and keeps it afterwards.
+      - key: EMP_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: emp-db
+          property: connectionString
+      # Render asks for these two in the dashboard when the Blueprint is first created.
+      - key: EMP_ADMIN_EMAIL
+        sync: false
+      - key: EMP_ADMIN_PASSWORD
+        sync: false
+      - key: EMP_ADMIN_NAME
+        value: Portal Administrator
+      # Render sits behind a proxy that terminates https; this makes the app trust its headers.
+      - key: EMP_TRUST_PROXY
+        value: "1"
+      - key: EMP_TIMEZONE
+        value: Asia/Kolkata
+      - key: EMP_LOG_LEVEL
+        value: INFO
+
+databases:
+  - name: emp-db
+    plan: free
+    region: singapore
+    databaseName: emp
+    user: emp
