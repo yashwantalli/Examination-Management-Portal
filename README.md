@@ -61,6 +61,36 @@ starts gunicorn. Data lives in the `pgdata` volume; `docker compose down -v` del
 Generate a secret key with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 Use letters and digits only in `POSTGRES_PASSWORD` (it is embedded in a URL).
 
+## Deploy to Render
+
+The repository contains a Blueprint (`render.yaml`) that creates the Docker web service and a
+PostgreSQL database together.
+
+1. Push the repository to GitHub and make sure the CI checks on `main` are green.
+2. In Render: **New > Blueprint**, pick this repository, and approve the plan.
+3. When asked, enter `EMP_ADMIN_EMAIL` and `EMP_ADMIN_PASSWORD` (choose a long, unique password).
+   Render generates `EMP_SECRET_KEY` and wires `DATABASE_URL` to the database by itself.
+4. Wait for the first deploy. On every start the container applies migrations and creates the admin.
+5. Check the live site: `python scripts/smoke_test.py https://YOUR-SERVICE.onrender.com`
+   (add `SMOKE_ADMIN_EMAIL` and `SMOKE_ADMIN_PASSWORD` to include a sign-in check).
+
+After that, every push to `main` redeploys automatically once the GitHub checks pass
+(`autoDeployTrigger: checksPass`).
+
+### Free plan limits worth knowing
+
+Checked against Render's documentation in December 2026; re-check before relying on them.
+
+- The free web service **sleeps after 15 minutes without traffic**; the next visit takes about a
+  minute to wake it.
+- The free PostgreSQL database **expires 30 days after creation** (a 14-day grace period follows,
+  then the data is deleted) and has no backups. Fine for a portfolio demo; upgrade the database
+  plan or move to a paid host before real users rely on it.
+- Free web services **cannot send mail on ports 25, 465 or 587**, so e-mails stay in the in-app
+  outbox. Real delivery needs a paid instance or an HTTPS e-mail API.
+- The filesystem is ephemeral; everything that must survive lives in PostgreSQL, which is how this
+  app already works.
+
 ## Database migrations
 
 Development and tests create tables automatically. Production (`EMP_ENV=production`) uses
@@ -124,4 +154,5 @@ builds and boots the Docker stack on every push and pull request.
 - [x] PostgreSQL support and Alembic migrations
 - [x] gunicorn, Dockerfile, docker-compose, `/health` endpoint
 - [x] Login rate limiting, security headers, structured logging
-- [ ] Deployed instance with auto-deploy from `main`
+- [x] Render Blueprint, post-deploy smoke test, auto-deploy once checks pass
+- [ ] Live instance running and linked here
