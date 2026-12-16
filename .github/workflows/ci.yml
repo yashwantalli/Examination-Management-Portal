@@ -76,6 +76,11 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 180
       - name: Health endpoint answers
         run: curl -fsS http://localhost:8000/health
+      - name: Smoke test the running stack, including an admin sign-in
+        run: |
+          set -a; . ./.env; set +a
+          SMOKE_ADMIN_EMAIL=admin@emp.local SMOKE_ADMIN_PASSWORD="$EMP_ADMIN_PASSWORD" \
+            python3 scripts/smoke_test.py http://localhost:8000
       - name: Show logs if anything failed
         if: failure()
         run: docker compose logs --no-color
